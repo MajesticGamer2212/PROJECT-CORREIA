@@ -1,0 +1,3 @@
+OSIRIS = input("Como te devo chamar, Comandante? ")
+print("Sistema de Poder Absoluto Iniciado...")
+print("Olá " + OSIRIS + ". Estou pronto para dominar este PC contigo.")
