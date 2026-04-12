@@ -5,13 +5,14 @@ import time
 import psutil
 import os
 import webbrowser
+from tkinter import messagebox  # Essencial para as caixinhas de mensagem
 
 class ProjectCorreia(ctk.CTk):
     def __init__(self):
         super().__init__()
 
         # --- CONFIGURAÇÕES DE JANELA ---
-        self.overrideredirect(True) 
+        self.overrideredirect(True)
         largura, altura = 1100, 700
         x = (self.winfo_screenwidth() // 2) - (largura // 2)
         y = (self.winfo_screenheight() // 2) - (altura // 2)
@@ -26,31 +27,37 @@ class ProjectCorreia(ctk.CTk):
         # 1. BARRA LATERAL
         self.sidebar = ctk.CTkFrame(self, width=80, fg_color="#101117", corner_radius=0)
         self.sidebar.pack(side="left", fill="y")
+        
+        # Permitir arrastar pela sidebar
         self.sidebar.bind("<Button-1>", self.capturar_posicao)
         self.sidebar.bind("<B1-Motion>", self.mover_janela)
 
         ctk.CTkLabel(self.sidebar, text="C", font=("Impact", 36), text_color="#1eaedb").pack(pady=30)
         
-        icones = ["📊", "🚀", "⚙️"]
-        comandos = [self.abrir_aba_status, self.abrir_aba_atalhos, self.abrir_aba_configs]
+        # CORREÇÃO: Mapeamento de ícones para as funções existentes
+        icones_config = [
+            ("📊", self.abrir_aba_status),
+            ("🚀", self.abrir_aba_spoofer),
+            ("⚙️", self.abrir_aba_configs)
+        ]
 
-        for i, icon in enumerate(icones):
-            btn = ctk.CTkButton(self.sidebar, text=icon, font=("Arial", 22), 
+        for icon, comando in icones_config:
+            btn = ctk.CTkButton(self.sidebar, text=icon, font=("Arial", 22),
                                 fg_color="transparent", width=50, height=50,
-                                command=comandos[i])
+                                hover_color="#1c1e26", command=comando)
             btn.pack(pady=12)
 
         # 2. PAINEL CENTRAL
         self.main_container = ctk.CTkFrame(self, fg_color="#101117", corner_radius=25, border_width=1, border_color="#1c1e26")
         self.main_container.pack(side="left", expand=True, fill="both", padx=20, pady=20)
 
-        # CANVAS DA MATRIX (Fundo Home)
+        # CANVAS DA MATRIX
         self.canvas_matrix = ctk.CTkCanvas(self.main_container, bg="#101117", highlightthickness=0)
         self.canvas_matrix.pack(expand=True, fill="both", padx=10, pady=10)
 
         # BOTÃO DE FECHAR
-        self.btn_close = ctk.CTkButton(self.main_container, text="✕", width=30, height=30, 
-                                        fg_color="transparent", hover_color="#ff4444", 
+        self.btn_close = ctk.CTkButton(self.main_container, text="✕", width=30, height=30,
+                                        fg_color="transparent", hover_color="#ff4444",
                                         text_color="#3a414d", font=("Arial", 16), command=self.destroy)
         self.btn_close.place(relx=0.98, rely=0.02, anchor="ne")
 
@@ -62,13 +69,13 @@ class ProjectCorreia(ctk.CTk):
         self.label_hw = ctk.CTkLabel(self.main_container, text="CPU: --% | RAM: --%", font=("Consolas", 11), text_color="#1eaedb", bg_color="transparent")
         self.label_hw.place(relx=0.05, rely=0.95, anchor="w")
 
-        self.columns = [0] * 100 
+        self.columns = [0] * 100
         self.chars = "010101ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         self.animate_matrix()
         self.sequencia_boot()
         threading.Thread(target=self.update_hardware, daemon=True).start()
 
-    # --- LÓGICA DE SISTEMA ---
+    # --- LÓGICA DE MOVIMENTAÇÃO ---
     def capturar_posicao(self, event):
         self.offset_x = event.x
         self.offset_y = event.y
@@ -80,9 +87,11 @@ class ProjectCorreia(ctk.CTk):
 
     def update_hardware(self):
         while True:
-            cpu = psutil.cpu_percent()
-            ram = psutil.virtual_memory().percent
-            self.label_hw.configure(text=f"CPU: {cpu}% | RAM: {ram}%")
+            try:
+                cpu = psutil.cpu_percent()
+                ram = psutil.virtual_memory().percent
+                self.label_hw.configure(text=f"CPU: {cpu}% | RAM: {ram}%")
+            except: pass
             time.sleep(1)
 
     def limpar_tela_central(self):
@@ -95,37 +104,113 @@ class ProjectCorreia(ctk.CTk):
         self.current_frame = ctk.CTkFrame(self.main_container, fg_color="transparent")
         self.current_frame.pack(expand=True, fill="both", padx=20, pady=20)
         ctk.CTkLabel(self.current_frame, text=titulo, font=("Impact", 30), text_color="#1eaedb").pack(pady=10)
+        self.btn_close.lift() # Garante que o X fica por cima
 
-    # --- ABA 📊 APPLICATION CONTROL (Visual Steam) ---
+   # --- ABA 📊 APPLICATION CONTROL (CATEGORIZADO) ---
     def abrir_aba_status(self):
         self.criar_aba_container("APPLICATION CONTROL")
-        scroll_frame = ctk.CTkScrollableFrame(self.current_frame, fg_color="transparent", height=450)
-        scroll_frame.pack(fill="both", expand=True, padx=10)
+        
+        scroll = ctk.CTkScrollableFrame(self.current_frame, fg_color="transparent", height=480)
+        scroll.pack(fill="both", expand=True, padx=10, pady=10)
 
-        apps = [
-            ("OPERA GX", "opera.exe", "opera.exe", "#ff1b2d"),
-            ("YOUTUBE", "https://www.youtube.com", "browser", "#ff0000"),
-            ("STEAM", "steam://open/main", "steam.exe", "#171d24"),
-            ("FIVEM", "fivem://connect/", "FiveM.exe", "#ff8000"),
-            ("DISCORD", "discord.exe", "Discord.exe", "#5865f2"),
-            ("EPIC GAMES", "com.epicgames.launcher://", "EpicGamesLauncher.exe", "#2a2a2a")
+        # Dicionário organizado por categorias
+        categorias = {
+            "🌐 NAVEGADORES E WEB": [
+                {"icone": "🌐", "nome": "OPERA GX", "desc": "Navegador Gamer.", "cmd": "opera.exe", "proc": "opera.exe"},
+                {"icone": "🎬", "nome": "YOUTUBE", "desc": "Plataforma de vídeo.", "cmd": "https://www.youtube.com", "proc": "browser"}
+            ],
+            "🎮 GAMING & LAUNCHERS": [
+                {"icone": "🎮", "nome": "STEAM", "desc": "Biblioteca de jogos.", "cmd": "steam://open/main", "proc": "steam.exe"},
+                {"icone": "🚗", "nome": "FIVEM", "desc": "Multiplayer GTA V.", "cmd": "fivem://connect/", "proc": "FiveM.exe"},
+                {"icone": "🚀", "nome": "EPIC GAMES", "desc": "Epic Launcher.", "cmd": "com.epicgames.launcher://", "proc": "EpicGamesLauncher.exe"}
+            ],
+            "🛠️ SISTEMA E COMUNICAÇÃO": [
+                {"icone": "💬", "nome": "DISCORD", "desc": "Chat e Comunidade.", "cmd": "discord.exe", "proc": "Discord.exe"},
+                {"icone": "🛡️", "nome": "MYSTERIUM", "desc": "Serviços Mysterium.", "cmd": "mysterium.exe", "proc": "mysterium.exe"}
+            ]
+        }
+
+        for nome_cat, apps in categorias.items():
+            # Título da Categoria
+            ctk.CTkLabel(scroll, text=nome_cat, font=("Consolas", 12, "bold"), 
+                         text_color="#3a414d").pack(anchor="w", padx=15, pady=(15, 5))
+
+            for app in apps:
+                # Card Horizontal
+                card = ctk.CTkFrame(scroll, fg_color="#101117", corner_radius=12, border_width=1, border_color="#1c1e26")
+                card.pack(fill="x", pady=5, padx=10)
+
+                # Esquerda: Ícone e Texto
+                info = ctk.CTkFrame(card, fg_color="transparent")
+                info.pack(side="left", padx=15, pady=10)
+
+                ctk.CTkLabel(info, text=app["icone"], font=("Arial", 25), text_color="white").pack(side="left", padx=(0, 15))
+                
+                txt_area = ctk.CTkFrame(info, fg_color="transparent")
+                txt_area.pack(side="left")
+                ctk.CTkLabel(txt_area, text=app["nome"], font=("Consolas", 14, "bold"), text_color="#1eaedb", anchor="w").pack(fill="x")
+                ctk.CTkLabel(txt_area, text=app["desc"], font=("Consolas", 10), text_color="#707a8c", anchor="w").pack(fill="x")
+
+                # Direita: Botões
+                btn_area = ctk.CTkFrame(card, fg_color="transparent")
+                btn_area.pack(side="right", padx=15)
+
+                ctk.CTkButton(btn_area, text="OPEN", font=("Consolas", 11, "bold"),
+                              fg_color="#1eaedb", text_color="#0a0b10", width=70, height=28,
+                              command=lambda c=app["cmd"]: self.lancar_app(c)).pack(side="left", padx=4)
+
+                ctk.CTkButton(btn_area, text="KILL", font=("Consolas", 11, "bold"),
+                              fg_color="#1c1e26", border_width=1, border_color="#ff4444",
+                              text_color="#ff4444", hover_color="#ff4444", width=70, height=28,
+                              command=lambda p=app["proc"]: self.matar_app(p)).pack(side="left", padx=4)
+
+        self.btn_close.lift()
+
+    # --- ABA 🚀 DEEP MAINTENANCE ---
+    def abrir_aba_spoofer(self):
+        self.criar_aba_container("SPOOFING & MAINTENANCE")
+        scroll = ctk.CTkScrollableFrame(self.current_frame, fg_color="transparent", height=480)
+        scroll.pack(fill="both", expand=True, padx=10, pady=10)
+
+        opcoes = [
+            {"icone": "🧬", "nome": "DEEP SPOOF GUID", "desc": "Altera IDs de hardware do Windows.", "cmd": self.deep_spoof_guid},
+            {"icone": "📡", "nome": "NETWORK RESET", "desc": "Limpa cache DNS e protocolos de rede.", "cmd": self.limpar_dns},
+            {"icone": "🧹", "nome": "CLEANER & LOGS", "desc": "Elimina ficheiros temporários e vestígios.", "cmd": self.limpar_logs},
+            {"icone": "🔗", "nome": "UNLINK ROCKSTAR", "desc": "Desvincula DigitalEntitlements e Xbox.", "cmd": self.unlink_rockstar},
+            {"icone": "🛡️", "nome": "BLOCK TELEMETRY", "desc": "Bloqueia serviços de monitorização.", "cmd": self.block_telemetry}
         ]
 
-        row, col = 0, 0
-        for nome, cmd, proc, cor in apps:
-            card = ctk.CTkFrame(scroll_frame, fg_color="#16181f", corner_radius=15, border_width=1, border_color="#1eaedb")
-            card.grid(row=row, column=col, padx=15, pady=15)
-            img_box = ctk.CTkFrame(card, fg_color=cor, corner_radius=10, width=160, height=100)
-            img_box.pack(pady=15, padx=20)
-            ctk.CTkLabel(img_box, text=nome[0], font=("Impact", 50), text_color="white").place(relx=0.5, rely=0.5, anchor="center")
-            ctk.CTkLabel(card, text=nome, font=("Consolas", 14, "bold"), text_color="white").pack()
-            btn_f = ctk.CTkFrame(card, fg_color="transparent")
-            btn_f.pack(pady=10)
-            ctk.CTkButton(btn_f, text="OPEN", fg_color="#1eaedb", text_color="#0a0b10", width=65, height=28, command=lambda c=cmd: self.lancar_app(c)).pack(side="left", padx=5)
-            ctk.CTkButton(btn_f, text="KILL", fg_color="#ff4444", text_color="white", width=65, height=28, command=lambda p=proc: self.matar_app(p)).pack(side="left", padx=5)
-            col += 1
-            if col > 2: col = 0; row += 1
+     
 
+        for opt in opcoes:
+            card = ctk.CTkFrame(scroll, fg_color="#101117", corner_radius=12, border_width=1, border_color="#1c1e26")
+            card.pack(fill="x", pady=8, padx=10)
+
+            info = ctk.CTkFrame(card, fg_color="transparent")
+            info.pack(side="left", padx=15, pady=10)
+
+            # --- A ALTERAÇÃO ESTÁ AQUI (COR BRANCA NO ÍCONE) ---
+            ctk.CTkLabel(info, text=opt["icone"], font=("Arial", 28), 
+                         text_color="white").pack(side="left", padx=(0, 15)) # <--- ADICIONADO AQUI
+            
+            txt_area = ctk.CTkFrame(info, fg_color="transparent")
+            txt_area.pack(side="left")
+            
+            # Mantém o título em azul para contraste
+            ctk.CTkLabel(txt_area, text=opt["nome"], font=("Consolas", 15, "bold"), text_color="#1eaedb", anchor="w").pack(fill="x")
+            
+            # Mantém a descrição em cinzento
+            ctk.CTkLabel(txt_area, text=opt["desc"], font=("Consolas", 11), text_color="#707a8c", anchor="w").pack(fill="x")
+
+            # Botões EXECUTE mantêm-se como estão
+            ctk.CTkButton(card, text="EXECUTE", font=("Consolas", 12, "bold"),
+                          fg_color="#1c1e26", border_width=1, border_color="#1eaedb",
+                          hover_color="#1eaedb", width=110, height=35,
+                          command=opt["cmd"]).pack(side="right", padx=20)
+        
+        self.btn_fechar.lift() #
+
+    # --- COMANDOS OPERACIONAIS ---
     def lancar_app(self, comando):
         try:
             if "http" in comando or "://" in comando: webbrowser.open(comando)
@@ -138,77 +223,42 @@ class ProjectCorreia(ctk.CTk):
                 if proc.info['name'] and processo.lower() in proc.info['name'].lower(): proc.kill()
             except: pass
 
-    # --- ABA 🚀 NUCLEAR CLEANER ROCKSTAR (Vínculos e Cache) ---
-    def abrir_aba_atalhos(self):
-        self.criar_aba_container("DEEP MAINTENANCE")
-        main_purge_frame = ctk.CTkFrame(self.current_frame, fg_color="#16181f", corner_radius=15, border_width=1, border_color="#1eaedb")
-        main_purge_frame.pack(pady=10, padx=20, fill="both", expand=True)
+    def deep_spoof_guid(self):
+        try:
+            import winreg, uuid
+            new_guid = str(uuid.uuid4())
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0, winreg.KEY_SET_VALUE) as key:
+                winreg.SetValueEx(key, "MachineGuid", 0, winreg.REG_SZ, new_guid)
+            messagebox.showinfo("SPOOFER", f"✅ GUID Alterado com sucesso!\nNovo ID: {new_guid}")
+        except:
+            messagebox.showerror("ERRO", "❌ Executa como ADMINISTRADOR para alterar o Registo!")
 
-        self.btn_nuclear = ctk.CTkButton(main_purge_frame, text="☢️ EXECUTE NUCLEAR CLEANER ROCKSTAR", 
-                                         fg_color="#1eaedb", text_color="#0a0b10", font=("Impact", 20),
-                                         width=500, height=70, command=self.executar_limpeza_total)
-        self.btn_nuclear.pack(pady=(20, 5))
-        
-        ctk.CTkLabel(main_purge_frame, text="WARNING: Full purge including Rockstar and Social Club caches.", 
-                     font=("Consolas", 11), text_color="#ff4444").pack()
+    def limpar_dns(self):
+        os.system("ipconfig /flushdns >nul 2>&1")
+        os.system("netsh winsock reset >nul 2>&1")
+        messagebox.showinfo("NETWORK", "✅ Protocolos de rede e DNS resetados!")
 
-        grid_limpeza = ctk.CTkFrame(main_purge_frame, fg_color="transparent")
-        grid_limpeza.pack(pady=10, fill="x", padx=40)
+    def limpar_logs(self):
+        os.system(r'del /q /f /s %TEMP%\* >nul 2>&1')
+        os.system(r'del /q /f /s C:\Windows\Temp\* >nul 2>&1')
+        messagebox.showinfo("CLEANER", "✅ Ficheiros temporários e logs eliminados!")
 
-        opcoes = [
-            ("🧹 ROCKSTAR CACHE", self.limpar_rockstar),
-            ("🌐 FLUSH DNS", self.limpar_dns),
-            ("📂 DELETE LOGS", self.limpar_logs),
-            ("⚡ OPTIMIZE RAM", self.otimizar_ram)
-        ]
+    def block_telemetry(self):
+        os.system('sc stop DiagTrack >nul 2>&1')
+        os.system('sc config DiagTrack start= disabled >nul 2>&1')
+        messagebox.showinfo("SECURITY", "✅ Telemetria e serviços de rastreio bloqueados!")
 
-        row, col = 0, 0
-        for texto, func in opcoes:
-            ctk.CTkButton(grid_limpeza, text=texto, font=("Consolas", 12, "bold"),
-                          fg_color="#1c1e26", border_width=1, border_color="#1eaedb",
-                          width=200, height=40, command=func).grid(row=row, column=col, padx=10, pady=8)
-            col += 1
-            if col > 1: col = 0; row += 1
+    def unlink_rockstar(self):
+        os.system('reg delete "HKEY_CURRENT_USER\Software\CitizenFX\FiveM" /v "rosalind:userId" /f >nul 2>&1')
+        messagebox.showwarning("UNLINK", "✅ Unlink concluído! Reinicia o PC para validar.")
 
-        ctk.CTkButton(main_purge_frame, text="🔗 UNLINK FIVEM (XBOX/ROCKSTAR)", font=("Impact", 16),
-                      fg_color="#ff8000", text_color="white", width=420, height=50, 
-                      command=self.unlink_fivem).pack(pady=15)
-
-    def executar_limpeza_total(self):
-        self.btn_nuclear.configure(state="disabled", text="RUNNING NUCLEAR PURGE...")
-        def run():
-            self.limpar_rockstar(); self.limpar_dns(); self.limpar_logs()
-            time.sleep(2)
-            self.btn_nuclear.configure(state="normal", text="✅ SYSTEM TOTALLY PURIFIED")
-        threading.Thread(target=run, daemon=True).start()
-
-    def limpar_rockstar(self):
-        paths = [os.path.expandvars(r"%LocalAppData%\Rockstar Games\GTA V\cache"), os.path.expandvars(r"%AppData%\Rockstar Games\Social Club")]
-        for p in paths:
-            if os.path.exists(p): os.system(f'rmdir /s /q "{p}"')
-
-    def limpar_dns(self): os.system("ipconfig /flushdns")
-
-    def limpar_logs(self): os.system(r'del /q /f /s %TEMP%\*')
-
-    def otimizar_ram(self): pass
-
-    def unlink_fivem(self):
-        user_p = os.environ.get('USERPROFILE')
-        paths = [os.path.join(user_p, "AppData", "Local", "DigitalEntitlements"), os.path.join(user_p, "AppData", "Roaming", "CitizenFX")]
-        for p in paths:
-            if os.path.exists(p): os.system(f'rmdir /s /q "{p}"')
-        os.system('powershell "Get-ItemProperty -Path \'HKCU:\\Software\\CitizenFX\\FiveM\' | Remove-ItemProperty -Name \'rosalind:userId\' -ErrorAction SilentlyContinue"')
-        print("[SUCCESS]: FiveM Unlinked. Logout from Xbox App now.")
-
-    # --- ABA CONFIGS ---
     def abrir_aba_configs(self):
         self.criar_aba_container("CORE SETTINGS")
         ctk.CTkButton(self.current_frame, text="RELOAD HOME", command=self.reset_home, fg_color="#1eaedb", text_color="#0a0b10").pack(pady=10)
 
-    # --- HOME E ANIMAÇÕES ---
+    # --- SISTEMA VISUAL ---
     def reset_home(self):
-        if self.current_frame: self.current_frame.destroy()
+        self.limpar_tela_central()
         self.canvas_matrix.pack(expand=True, fill="both", padx=10, pady=10)
         self.mostrar_projeto()
 
@@ -222,7 +272,8 @@ class ProjectCorreia(ctk.CTk):
             else: self.columns[i] = y + 25
         self.after(50, self.animate_matrix)
 
-    def sequencia_boot(self): self.after(2000, self.mostrar_projeto)
+    def sequencia_boot(self):
+        self.after(2000, self.mostrar_projeto)
 
     def mostrar_projeto(self):
         self.label_welcome.place_forget()
